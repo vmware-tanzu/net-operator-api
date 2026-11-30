@@ -1,0 +1,135 @@
+// © Broadcom. All Rights Reserved.
+// The term "Broadcom" refers to Broadcom Inc. and/or its subsidiaries.
+// SPDX-License-Identifier: Apache-2.0
+
+package v1alpha1
+
+import (
+	"slices"
+
+	"k8s.io/apimachinery/pkg/api/meta"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+)
+
+const (
+	// VDNSubnetLinkReady indicates that Net Operator has verified the source VDN,
+	// target Subnet and all mapped PortSettings for the observed generation.
+	VDNSubnetLinkReady = "Ready"
+)
+
+// VDNSubnetLinkDVPGMapping associates a backing DVPG with its NSX PortSetting.
+type VDNSubnetLinkDVPGMapping struct {
+	// dvpgID is the managed object ID of the DVPG in the Supervisor's vCenter.
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=128
+	// +kubebuilder:validation:Pattern=`^[^/[:space:]:]+$`
+	DVPGID string `json:"dvpgID,omitempty"`
+
+	// portSettingPath is the NSX Policy path of the DVPG's PortSetting.
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=1024
+	// +kubebuilder:validation:Pattern=`^/orgs/[^/[:space:]?#]+/projects/[^/[:space:]?#]+/vpcs/[^/[:space:]?#]+/subnets/[^/[:space:]?#]+/port-settings/[^/[:space:]?#]+$`
+	PortSettingPath string `json:"portSettingPath,omitempty"`
+}
+
+// VDNSubnetLinkSpec identifies the source VDN and its target NSX resources.
+// +kubebuilder:validation:XValidation:rule="self.dvpgMappings.all(m, m.portSettingPath.startsWith(self.subnetPath + '/port-settings/') && !m.portSettingPath.endsWith('/default'))",message="each PortSetting must be a non-default child of subnetPath"
+// +kubebuilder:validation:XValidation:rule="self.dvpgMappings.all(m, self.dvpgMappings.exists_one(other, m.portSettingPath == other.portSettingPath))",message="distinct DVPGs must reference distinct PortSettings"
+type VDNSubnetLinkSpec struct {
+	// sourceVDN identifies the original VSphereDistributedNetwork by name for
+	// lookup. The matching owner reference identifies the source object by UID.
+	// +required
+	// +kubebuilder:validation:XValidation:rule="self == oldSelf",message="sourceVDN is immutable"
+	SourceVDN VSphereDistributedNetworkRef `json:"sourceVDN,omitzero"`
+
+	// subnetPath is the NSX Policy path of the VLAN extension Subnet shared by
+	// the source VDN's backing DVPGs.
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=1024
+	// +kubebuilder:validation:Pattern=`^/orgs/[^/[:space:]?#]+/projects/[^/[:space:]?#]+/vpcs/[^/[:space:]?#]+/subnets/[^/[:space:]?#]+$`
+	SubnetPath string `json:"subnetPath,omitempty"`
+
+	// dvpgMappings contains one PortSetting for each backing DVPG of sourceVDN.
+	// Other VDNs backed by the same DVPG can reference the same PortSetting.
+	// +required
+	// +listType=map
+	// +listMapKey=dvpgID
+	// +kubebuilder:validation:MinItems=1
+	// +kubebuilder:validation:MaxItems=64
+	DVPGMappings []VDNSubnetLinkDVPGMapping `json:"dvpgMappings,omitempty"`
+}
+
+// VDNSubnetLinkStatus contains the readiness information written by Net Operator.
+type VDNSubnetLinkStatus struct {
+	// conditions report whether the current mapping has been verified. Net
+	// Operator sets Ready=True after confirming the live source identities and
+	// checking that the target Subnet and all mapped PortSettings are realized
+	// and usable for staging.
+	// +optional
+	// +listType=map
+	// +listMapKey=type
+	// +kubebuilder:validation:MaxItems=8
+	Conditions []metav1.Condition `json:"conditions,omitempty"`
+}
+
+// +genclient
+// +genclient:nonNamespaced
+// +kubebuilder:object:root=true
+// +kubebuilder:resource:scope=Cluster
+// +kubebuilder:subresource:status
+// +kubebuilder:selectablefield:JSONPath=.spec.sourceVDN.name
+
+// VDNSubnetLink maps a legacy VSphereDistributedNetwork to a target NSX VPC
+// Subnet and the PortSettings needed to preserve its workload attachments.
+// The creator sets an owner reference to the source VSphereDistributedNetwork
+// so cascading deletion removes the link when its source is deleted.
+type VDNSubnetLink struct {
+	metav1.TypeMeta `json:",inline"`
+	// metadata describes this link and identifies its source VDN owner.
+	// +optional
+	metav1.ObjectMeta `json:"metadata,omitempty"`
+
+	// spec identifies the source and target of the mapping.
+	// +required
+	Spec VDNSubnetLinkSpec `json:"spec,omitzero"`
+
+	// status describes whether the current mapping is usable.
+	// +optional
+	Status *VDNSubnetLinkStatus `json:"status,omitempty"`
+}
+
+// IsReadyFor reports whether Net Operator verified this generation of the link
+// for the current source VDN. Callers pass the live VDN to catch same-name
+// recreation while garbage collection of an old link is pending.
+func (link *VDNSubnetLink) IsReadyFor(source *VSphereDistributedNetwork) bool {
+	if link.Status == nil || link.Generation == 0 || !link.DeletionTimestamp.IsZero() {
+		return false
+	}
+	if source == nil || source.Name != link.Spec.SourceVDN.Name || source.UID == "" || !source.DeletionTimestamp.IsZero() {
+		return false
+	}
+	condition := meta.FindStatusCondition(link.Status.Conditions, VDNSubnetLinkReady)
+	if condition == nil || condition.Status != metav1.ConditionTrue || condition.ObservedGeneration != link.Generation {
+		return false
+	}
+	return slices.ContainsFunc(link.OwnerReferences, func(owner metav1.OwnerReference) bool {
+		return owner.APIVersion == SchemeGroupVersion.String() && owner.Kind == "VSphereDistributedNetwork" &&
+			owner.Name == source.Name && owner.UID == source.UID
+	})
+}
+
+// +kubebuilder:object:root=true
+
+// VDNSubnetLinkList is a list of VDNSubnetLink objects.
+type VDNSubnetLinkList struct {
+	metav1.TypeMeta `json:",inline"`
+	metav1.ListMeta `json:"metadata,omitempty"`
+	Items           []VDNSubnetLink `json:"items"`
+}
+
+func init() {
+	RegisterTypeWithScheme(&VDNSubnetLink{}, &VDNSubnetLinkList{})
+}

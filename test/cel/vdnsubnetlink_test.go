@@ -5,11 +5,13 @@
 package cel_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
 	netv1alpha1 "github.com/vmware-tanzu/net-operator-api/api/v1alpha1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -56,6 +58,31 @@ func TestVDNSubnetLinkReferenceValidation(t *testing.T) {
 			tc.mutate(link)
 			if err := k8sClient.Create(testCtx, link); !isRejected(err) || !strings.Contains(err.Error(), tc.field) {
 				t.Fatalf("expected admission rejection containing %q, got %v", tc.field, err)
+			}
+		})
+	}
+}
+
+func TestVDNSubnetLinkRejectsEmptyMappingFields(t *testing.T) {
+	link := vdnSubnetLink("link-empty-fields")
+	link.Spec.SourceVDN.Name = "empty-field-source"
+	if err := k8sClient.Create(testCtx, link); err != nil {
+		t.Fatal(err)
+	}
+	// A raw patch sends the empty string even for fields tagged omitempty.
+	for _, tc := range []struct {
+		field string
+		path  string
+	}{
+		{"subnetPath", "/spec/subnetPath"},
+		{"dvpgID", "/spec/dvpgMappings/0/dvpgID"},
+		{"portSettingPath", "/spec/dvpgMappings/0/portSettingPath"},
+	} {
+		t.Run(tc.field, func(t *testing.T) {
+			patch := fmt.Sprintf(`[{"op":"replace","path":%q,"value":""}]`, tc.path)
+			err := k8sClient.Patch(testCtx, link.DeepCopy(), client.RawPatch(types.JSONPatchType, []byte(patch)), client.DryRunAll)
+			if !isRejected(err) || !strings.Contains(err.Error(), tc.field) {
+				t.Fatalf("expected admission rejection for empty %s, got %v", tc.field, err)
 			}
 		})
 	}

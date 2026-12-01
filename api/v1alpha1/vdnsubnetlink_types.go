@@ -21,14 +21,12 @@ const (
 type VDNSubnetLinkDVPGMapping struct {
 	// dvpgID is the managed object ID of the DVPG in the Supervisor's vCenter.
 	// +required
-	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:validation:MaxLength=128
 	// +kubebuilder:validation:Pattern=`^[^/[:space:]:]+$`
 	DVPGID string `json:"dvpgID,omitempty"`
 
 	// portSettingPath is the NSX Policy path of the DVPG's PortSetting.
 	// +required
-	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:validation:MaxLength=1024
 	// +kubebuilder:validation:Pattern=`^/orgs/[^/[:space:]?#]+/projects/[^/[:space:]?#]+/vpcs/[^/[:space:]?#]+/subnets/[^/[:space:]?#]+/port-settings/[^/[:space:]?#]+$`
 	PortSettingPath string `json:"portSettingPath,omitempty"`
@@ -47,7 +45,6 @@ type VDNSubnetLinkSpec struct {
 	// subnetPath is the NSX Policy path of the VLAN extension Subnet shared by
 	// the source VDN's backing DVPGs.
 	// +required
-	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:validation:MaxLength=1024
 	// +kubebuilder:validation:Pattern=`^/orgs/[^/[:space:]?#]+/projects/[^/[:space:]?#]+/vpcs/[^/[:space:]?#]+/subnets/[^/[:space:]?#]+$`
 	SubnetPath string `json:"subnetPath,omitempty"`

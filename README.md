@@ -20,10 +20,6 @@ The use cases of net-operator-api are currently limited to 3rd party integration
 In vSphere with Kubernetes it is not currently possible to create new NetworkInterface using this API, but we
 hope to expand on this functionality over time.
 
-## API reference
-
-[VDNSubnetLink (v1alpha1)](docs/api/v1alpha1/vdnsubnetlink.md) documents the mapping from a source VSphereDistributedNetwork to its target NSX Subnet and PortSettings.
-
 ## Contributing
 
 We welcome new contributors who are interested in collaborating on our Kubernetes support for vSphere.

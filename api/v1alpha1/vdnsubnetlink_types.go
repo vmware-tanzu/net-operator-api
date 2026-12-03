@@ -19,13 +19,14 @@ const (
 
 // VDNSubnetLinkDVPGMapping associates a backing DVPG with its NSX PortSetting.
 type VDNSubnetLinkDVPGMapping struct {
-	// dvpgID is the managed object ID of the DVPG in the Supervisor's vCenter.
+	// DVPGID is the managed object ID of the DVPG in the Supervisor's vCenter.
+	// Use an entry from VSphereDistributedNetworkSpec.EffectivePortGroupIDs.
 	// +required
 	// +kubebuilder:validation:MaxLength=128
 	// +kubebuilder:validation:Pattern=`^[^/[:space:]:]+$`
 	DVPGID string `json:"dvpgID,omitempty"`
 
-	// portSettingPath is the NSX Policy path of the DVPG's PortSetting.
+	// PortSettingPath is the NSX Policy path of the DVPG's PortSetting.
 	// +required
 	// +kubebuilder:validation:MaxLength=1024
 	// +kubebuilder:validation:Pattern=`^/orgs/[^/[:space:]?#]+/projects/[^/[:space:]?#]+/vpcs/[^/[:space:]?#]+/subnets/[^/[:space:]?#]+/port-settings/[^/[:space:]?#]+$`
@@ -36,20 +37,20 @@ type VDNSubnetLinkDVPGMapping struct {
 // +kubebuilder:validation:XValidation:rule="self.dvpgMappings.all(m, m.portSettingPath.startsWith(self.subnetPath + '/port-settings/') && !m.portSettingPath.endsWith('/default'))",message="each PortSetting must be a non-default child of subnetPath"
 // +kubebuilder:validation:XValidation:rule="self.dvpgMappings.all(m, self.dvpgMappings.exists_one(other, m.portSettingPath == other.portSettingPath))",message="distinct DVPGs must reference distinct PortSettings"
 type VDNSubnetLinkSpec struct {
-	// sourceVDN identifies the original VSphereDistributedNetwork by name for
+	// SourceVDN identifies the original VSphereDistributedNetwork by name for
 	// lookup. The matching owner reference identifies the source object by UID.
 	// +required
 	// +kubebuilder:validation:XValidation:rule="self == oldSelf",message="sourceVDN is immutable"
 	SourceVDN VSphereDistributedNetworkRef `json:"sourceVDN,omitzero"`
 
-	// subnetPath is the NSX Policy path of the VLAN extension Subnet shared by
+	// SubnetPath is the NSX Policy path of the VLAN extension Subnet shared by
 	// the source VDN's backing DVPGs.
 	// +required
 	// +kubebuilder:validation:MaxLength=1024
 	// +kubebuilder:validation:Pattern=`^/orgs/[^/[:space:]?#]+/projects/[^/[:space:]?#]+/vpcs/[^/[:space:]?#]+/subnets/[^/[:space:]?#]+$`
 	SubnetPath string `json:"subnetPath,omitempty"`
 
-	// dvpgMappings contains one PortSetting for each backing DVPG of sourceVDN.
+	// DVPGMappings contains one PortSetting for each backing DVPG of SourceVDN.
 	// Other VDNs backed by the same DVPG can reference the same PortSetting.
 	// +required
 	// +listType=map
@@ -61,7 +62,7 @@ type VDNSubnetLinkSpec struct {
 
 // VDNSubnetLinkStatus contains the readiness information written by Net Operator.
 type VDNSubnetLinkStatus struct {
-	// conditions report whether the current mapping has been verified. Net
+	// Conditions report whether the current mapping has been verified. Net
 	// Operator sets Ready=True after confirming the live source identities and
 	// checking that the target Subnet and all mapped PortSettings are realized
 	// and usable for staging.
@@ -81,19 +82,22 @@ type VDNSubnetLinkStatus struct {
 
 // VDNSubnetLink maps a legacy VSphereDistributedNetwork to a target NSX VPC
 // Subnet and the PortSettings needed to preserve its workload attachments.
-// The creator sets an owner reference to the source VSphereDistributedNetwork
-// so cascading deletion removes the link when its source is deleted.
+// The migration operator sets an owner reference to the source
+// VSphereDistributedNetwork so Kubernetes garbage-collects the link when the
+// source is deleted.
 type VDNSubnetLink struct {
 	metav1.TypeMeta `json:",inline"`
-	// metadata describes this link and identifies its source VDN owner.
+	// ObjectMeta describes this link and identifies its source VDN owner.
 	// +optional
 	metav1.ObjectMeta `json:"metadata,omitempty"`
 
-	// spec identifies the source and target of the mapping.
+	// Spec is the mapping published by the migration operator.
 	// +required
 	Spec VDNSubnetLinkSpec `json:"spec,omitzero"`
 
-	// status describes whether the current mapping is usable.
+	// Status reports Net Operator's verification of the current mapping.
+	// The migration operator waits for this verification before staging workload
+	// IPs and Service VIPs.
 	// +optional
 	Status *VDNSubnetLinkStatus `json:"status,omitempty"`
 }

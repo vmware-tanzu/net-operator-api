@@ -348,7 +348,7 @@ const (
 	NSXTier1RoutingModeRouted NSXTier1RoutingMode = "Routed"
 )
 
-// NSXTier1Config specifies the NSX Tier-1 override configuration for a namespace.
+// NSXTier1Config specifies NSX Tier-1 defaults or namespace overrides.
 //
 // When this field is absent on the parent NamespaceNetworkSpec, the namespace
 // inherits the cluster-level defaults from the NSX Container Plugin (NCP) in inherit mode.
@@ -366,6 +366,16 @@ const (
 // +kubebuilder:validation:XValidation:rule="!has(oldSelf.egressCIDRs) || oldSelf.egressCIDRs.all(cidr, self.egressCIDRs.exists(c, c == cidr))",message="egressCIDRs is append-only; existing entries cannot be removed"
 // +kubebuilder:validation:XValidation:rule="!has(oldSelf.subnetPrefixLength) || self.subnetPrefixLength == oldSelf.subnetPrefixLength",message="subnetPrefixLength is immutable once set"
 type NSXTier1Config struct {
+	// edgeCluster is the NSX Edge Cluster Policy ID used as the Supervisor default
+	// by NCP. It is supported only in WorkloadNetworkConfiguration; namespace-level
+	// Edge Cluster configuration is not supported yet.
+	//
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=256
+	// +kubebuilder:validation:Pattern=`^[^/]+$`
+	EdgeCluster string `json:"edgeCluster,omitempty"`
+
 	// namespaceCIDRs specifies CIDR blocks from which Kubernetes allocates IP
 	// addresses for all workloads (such as Pods and VMs) that attach to the
 	// namespace.
@@ -412,9 +422,10 @@ type NSXTier1Config struct {
 	// +listType=atomic
 	EgressCIDRs []string `json:"egressCIDRs,omitempty"`
 
-	// tier0Gateway is the NSX policy path of the Tier-0 Gateway used for this
-	// namespace (e.g., /infra/tier-0s/<t0-id>). When unset, the cluster-level Tier-0 Gateway from the global NSX Container Plugin (NCP)
-	// configuration is applied. Leaving this field unset allows partial overrides of other parameters.
+	// tier0Gateway is the NSX Tier-0 Gateway resource ID, not a Policy path.
+	// When unset, the cluster-level Tier-0 Gateway from the global NSX Container
+	// Plugin (NCP) configuration is applied. Leaving this field unset allows
+	// partial overrides of other parameters.
 	// This field is immutable once set.
 	//
 	// +optional
@@ -490,12 +501,16 @@ type NamespaceNetworkConfig struct {
 // to the selected type may be populated; setting other config sections is invalid
 // and will be rejected by the API server.
 //
+// Remove the edgeCluster rejection rule when per-namespace Edge Cluster support
+// is implemented throughout the namespace configuration and NCP pipeline.
+//
 // +kubebuilder:validation:XValidation:rule="self.type == 'vsphere-distributed' || self.type == 'vpc' || self.type == 'nsx-tier1'",message="type must be one of: vsphere-distributed, vpc, nsx-tier1"
 // +kubebuilder:validation:XValidation:rule="self.type == 'vsphere-distributed' ? (has(self.vsphereDistributedConfig) && has(self.vsphereDistributedConfig.networks) && self.vsphereDistributedConfig.networks.size() > 0) : true",message="vsphereDistributedConfig.networks must contain at least one entry when type is vsphere-distributed"
 // +kubebuilder:validation:XValidation:rule="self.type == 'vpc' ? (has(self.vpcConfig) && ((has(self.vpcConfig.vpc) && self.vpcConfig.vpc != '') || has(self.vpcConfig.autoCreateConfig))) : true",message="vpcConfig must have either vpc (pre-created VPC mode) or autoCreateConfig (auto-create VPC mode) set when type is vpc"
 // +kubebuilder:validation:XValidation:rule="self.type == 'vsphere-distributed' || !has(self.vsphereDistributedConfig)",message="vsphereDistributedConfig must not be populated when type is not vsphere-distributed"
 // +kubebuilder:validation:XValidation:rule="self.type == 'vpc' || !has(self.vpcConfig)",message="vpcConfig must not be populated when type is not vpc"
 // +kubebuilder:validation:XValidation:rule="self.type == 'nsx-tier1' || !has(self.nsxTier1Config)",message="nsxTier1Config must not be populated when type is not nsx-tier1"
+// +kubebuilder:validation:XValidation:rule="!has(self.nsxTier1Config) || !has(self.nsxTier1Config.edgeCluster)",message="nsxTier1Config.edgeCluster is not supported for namespaces"
 // +kubebuilder:validation:XValidation:rule="has(self.nsxTier1Config) == has(oldSelf.nsxTier1Config)",message="the presence of nsxTier1Config is immutable once the resource is created (cannot transition between inherit and override modes post-creation)"
 type NamespaceNetworkSpec struct {
 	// type selects the network provider for this configuration and determines

@@ -39,6 +39,52 @@ func unstrNNC(name string, spec map[string]interface{}) *unstructured.Unstructur
 	return obj
 }
 
+func TestNamespaceNetworkConfiguration_Tier1EdgeClusterRejected(t *testing.T) {
+	const message = "nsxTier1Config.edgeCluster is not supported for namespaces"
+	obj := unstrNNC("test-tier1-edge", map[string]interface{}{
+		"type": "nsx-tier1", "nsxTier1Config": map[string]interface{}{"edgeCluster": "edge-policy-id"},
+	})
+	if err := k8sClient.Create(testCtx, obj); err == nil || !strings.Contains(err.Error(), message) {
+		t.Fatalf("expected create rejection containing %q, got: %v", message, err)
+	}
+
+	obj = unstrNNC("test-tier1-edge", map[string]interface{}{
+		"type": "nsx-tier1", "nsxTier1Config": map[string]interface{}{},
+	})
+	if err := k8sClient.Create(testCtx, obj); err != nil {
+		t.Fatalf("create NNC without edgeCluster: %v", err)
+	}
+	defer func() { _ = k8sClient.Delete(testCtx, obj) }()
+	if err := unstructured.SetNestedField(obj.Object, "edge-policy-id", "spec", "nsxTier1Config", "edgeCluster"); err != nil {
+		t.Fatalf("set edgeCluster: %v", err)
+	}
+	if err := k8sClient.Update(testCtx, obj); err == nil || !strings.Contains(err.Error(), message) {
+		t.Fatalf("expected update rejection containing %q, got: %v", message, err)
+	}
+}
+
+func TestNamespaceNetworkConfiguration_Tier0GatewayID(t *testing.T) {
+	for _, value := range []string{"ContainerT0", "/infra/tier-0s/ContainerT0"} {
+		t.Run(value, func(t *testing.T) {
+			obj := unstrNNC("test-tier0-id", map[string]interface{}{
+				"type": "nsx-tier1", "nsxTier1Config": map[string]interface{}{"tier0Gateway": value},
+			})
+			if err := k8sClient.Create(testCtx, obj); err != nil {
+				t.Fatalf("create NNC: %v", err)
+			}
+			t.Cleanup(func() { _ = k8sClient.Delete(testCtx, obj) })
+			got := unstrNNC(obj.GetName(), nil)
+			if err := k8sClient.Get(testCtx, client.ObjectKeyFromObject(obj), got); err != nil {
+				t.Fatalf("read NNC: %v", err)
+			}
+			tier0, found, err := unstructured.NestedString(got.Object, "spec", "nsxTier1Config", "tier0Gateway")
+			if err != nil || !found || tier0 != value {
+				t.Fatalf("tier0Gateway = %q, found %t, error %v; want %q", tier0, found, err, value)
+			}
+		})
+	}
+}
+
 // vdsNNC builds a minimal valid vsphere-distributed NNC. The first name in
 // nets becomes the defaultNetwork.
 func vdsNNC(name string, nets ...string) *netv1alpha1.NamespaceNetworkConfiguration {
@@ -1706,7 +1752,7 @@ const (
 	testNamespaceCIDR = "192.168.1.0/24"
 	testIngressCIDR   = "192.168.2.0/24"
 	testEgressCIDR    = "192.168.3.0/24"
-	testTier0Gateway  = "/infra/tier-0s/my-gw"
+	testTier0Gateway  = "my-gw"
 )
 
 func TestNamespaceNetworkConfiguration_NSXTier1ValidOverride_Admitted(t *testing.T) {
@@ -1888,7 +1934,7 @@ func TestNamespaceNetworkConfiguration_NSXTier1UpdatesAndImmutability(t *testing
 	}
 
 	// 1. Reject updating tier0Gateway
-	fetched.Spec.NSXTier1Config.Tier0Gateway = "/infra/tier-0s/other-gw"
+	fetched.Spec.NSXTier1Config.Tier0Gateway = "other-gw"
 	if err := k8sClient.Update(testCtx, fetched); err == nil || !strings.Contains(err.Error(), "tier0Gateway is immutable once set") {
 		t.Fatalf("expected rejection for tier0Gateway update, got: %v", err)
 	}

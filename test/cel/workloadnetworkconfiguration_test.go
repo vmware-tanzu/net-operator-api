@@ -56,6 +56,147 @@ func unstrWNC(name string, spec map[string]interface{}) *unstructured.Unstructur
 	return obj
 }
 
+func TestWorkloadNetworkConfiguration_Tier1EdgeCluster(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		edge  interface{}
+		valid bool
+	}{
+		{name: "policy ID", edge: "edge-policy-id", valid: true},
+		{name: "omitted", valid: true},
+		{name: "empty", edge: ""},
+		{name: "policy path", edge: "/infra/sites/default/enforcement-points/default/edge-clusters/id"},
+		{name: "too long", edge: strings.Repeat("a", 257)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tier1 := map[string]interface{}{}
+			if tc.edge != nil {
+				tier1["edgeCluster"] = tc.edge
+			}
+			obj := unstrWNC(wncDefaultName, map[string]interface{}{
+				"providers": []interface{}{map[string]interface{}{
+					"type": "nsx-tier1", "systemConfiguration": map[string]interface{}{"nsxTier1Config": tier1},
+				}},
+				"activeSystemProvider": "nsx-tier1",
+			})
+			err := k8sClient.Create(testCtx, obj)
+			if !tc.valid {
+				if err == nil {
+					_ = k8sClient.Delete(testCtx, obj)
+					t.Fatal("expected invalid edgeCluster to be rejected")
+				}
+				if !isRejected(err) || !strings.Contains(err.Error(), "edgeCluster") {
+					t.Fatalf("expected edgeCluster validation error, got: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("expected admission, got: %v", err)
+			}
+			defer func() { _ = k8sClient.Delete(testCtx, obj) }()
+			if tc.edge != nil {
+				fetched := unstrWNC(wncDefaultName, nil)
+				if err := k8sClient.Get(testCtx, client.ObjectKeyFromObject(obj), fetched); err != nil {
+					t.Fatalf("read WLNC: %v", err)
+				}
+				providers, _, err := unstructured.NestedSlice(fetched.Object, "spec", "providers")
+				if err != nil || len(providers) != 1 {
+					t.Fatalf("read providers: %v, %v", providers, err)
+				}
+				provider, ok := providers[0].(map[string]interface{})
+				if !ok {
+					t.Fatalf("unexpected provider: %v", providers[0])
+				}
+				got, found, err := unstructured.NestedString(provider, "systemConfiguration", "nsxTier1Config", "edgeCluster")
+				if err != nil || !found || got != tc.edge {
+					t.Fatalf("edgeCluster = %q, found %t, error %v; want %q", got, found, err, tc.edge)
+				}
+			}
+		})
+	}
+}
+
+func TestWorkloadNetworkConfiguration_Tier0GatewayID(t *testing.T) {
+	for _, value := range []string{"ContainerT0", "/infra/tier-0s/ContainerT0"} {
+		t.Run(value, func(t *testing.T) {
+			obj := &netv1alpha1.WorkloadNetworkConfiguration{
+				ObjectMeta: metav1.ObjectMeta{Name: wncDefaultName},
+				Spec: netv1alpha1.WorkloadNetworkConfigurationSpec{
+					ActiveSystemProvider: netv1alpha1.NetworkProviderNSXTier1,
+					Providers: []netv1alpha1.NetworkProviderEntry{{
+						Type: netv1alpha1.NetworkProviderNSXTier1,
+						SystemConfiguration: &netv1alpha1.NamespaceNetworkConfig{
+							NSXTier1Config: &netv1alpha1.NSXTier1Config{Tier0Gateway: value},
+						},
+					}},
+				},
+			}
+			if err := k8sClient.Create(testCtx, obj); err != nil {
+				t.Fatalf("create WLNC: %v", err)
+			}
+			t.Cleanup(func() { _ = k8sClient.Delete(testCtx, obj) })
+			got := &netv1alpha1.WorkloadNetworkConfiguration{}
+			if err := k8sClient.Get(testCtx, client.ObjectKeyFromObject(obj), got); err != nil {
+				t.Fatalf("read WLNC: %v", err)
+			}
+			cfg := got.Spec.Providers[0].SystemConfiguration.NSXTier1Config
+			if cfg == nil || cfg.Tier0Gateway != value {
+				t.Fatalf("tier0Gateway was not retained: %#v", cfg)
+			}
+		})
+	}
+}
+
+func TestWorkloadNetworkConfiguration_Tier1NetworkConfig(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		mode        netv1alpha1.NSXTier1RoutingMode
+		egressCIDRs []string
+		valid       bool
+	}{
+		{name: "NAT", mode: netv1alpha1.NSXTier1RoutingModeNAT, egressCIDRs: []string{"192.168.124.0/24"}, valid: true},
+		{name: "Routed", mode: netv1alpha1.NSXTier1RoutingModeRouted, valid: true},
+		{name: "NAT without egress", mode: netv1alpha1.NSXTier1RoutingModeNAT},
+		{name: "Routed with egress", mode: netv1alpha1.NSXTier1RoutingModeRouted, egressCIDRs: []string{"192.168.124.0/24"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			obj := &netv1alpha1.WorkloadNetworkConfiguration{
+				ObjectMeta: metav1.ObjectMeta{Name: wncDefaultName},
+				Spec: netv1alpha1.WorkloadNetworkConfigurationSpec{
+					ActiveSystemProvider: netv1alpha1.NetworkProviderNSXTier1,
+					Providers: []netv1alpha1.NetworkProviderEntry{{
+						Type: netv1alpha1.NetworkProviderNSXTier1,
+						SystemConfiguration: &netv1alpha1.NamespaceNetworkConfig{NSXTier1Config: &netv1alpha1.NSXTier1Config{
+							EdgeCluster: "edge-policy-id", Tier0Gateway: "ContainerT0", NamespaceCIDRs: []string{"172.26.0.0/16"},
+							IngressCIDRs: []string{"192.168.123.0/24"}, EgressCIDRs: tc.egressCIDRs,
+							SubnetPrefixLength: 28, RoutingMode: tc.mode,
+						}},
+					}},
+				},
+			}
+			err := k8sClient.Create(testCtx, obj)
+			if !tc.valid {
+				if !isRejected(err) {
+					t.Fatalf("expected invalid routing configuration to be rejected, got %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("create WLNC: %v", err)
+			}
+			t.Cleanup(func() { _ = k8sClient.Delete(testCtx, obj) })
+			got := &netv1alpha1.WorkloadNetworkConfiguration{}
+			if err := k8sClient.Get(testCtx, client.ObjectKeyFromObject(obj), got); err != nil {
+				t.Fatalf("read WLNC: %v", err)
+			}
+			cfg := got.Spec.Providers[0].SystemConfiguration.NSXTier1Config
+			if cfg == nil || cfg.Tier0Gateway != "ContainerT0" || cfg.EdgeCluster != "edge-policy-id" || cfg.RoutingMode != tc.mode {
+				t.Fatalf("Tier-1 configuration not retained: %#v", cfg)
+			}
+		})
+	}
+}
+
 // vdsProviderEntry returns an unstructured vsphere-distributed provider entry.
 func vdsProviderEntry(networkName string) map[string]interface{} {
 	return map[string]interface{}{
@@ -778,4 +919,3 @@ func TestWorkloadNetworkConfiguration_NTPServerItemTooLong_Rejected(t *testing.T
 		t.Fatalf("expected rejection containing %q, got: %v", "253", err)
 	}
 }
-

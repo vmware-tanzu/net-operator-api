@@ -19,12 +19,12 @@ const (
 
 // VDNSubnetLinkDVPGMapping associates a backing DVPG with its NSX PortSetting.
 type VDNSubnetLinkDVPGMapping struct {
-	// DVPGID is the managed object ID of the DVPG in the Supervisor's vCenter.
-	// Use an entry from VSphereDistributedNetworkSpec.EffectivePortGroupIDs.
+	// PortGroupID is the vCenter managed object ID of the backing port group
+	// mapped by this entry. It must match one of the source VDN's backing port groups.
 	// +required
 	// +kubebuilder:validation:MaxLength=128
 	// +kubebuilder:validation:Pattern=`^[^/[:space:]:]+$`
-	DVPGID string `json:"dvpgID,omitempty"`
+	PortGroupID string `json:"portGroupID,omitempty"`
 
 	// PortSettingPath is the NSX Policy path of the DVPG's PortSetting.
 	// +required
@@ -54,7 +54,7 @@ type VDNSubnetLinkSpec struct {
 	// Other VDNs backed by the same DVPG can reference the same PortSetting.
 	// +required
 	// +listType=map
-	// +listMapKey=dvpgID
+	// +listMapKey=portGroupID
 	// +kubebuilder:validation:MinItems=1
 	// +kubebuilder:validation:MaxItems=64
 	DVPGMappings []VDNSubnetLinkDVPGMapping `json:"dvpgMappings,omitempty"`

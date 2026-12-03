@@ -24,8 +24,8 @@ func vdnSubnetLink(name string) *netv1alpha1.VDNSubnetLink {
 			SourceVDN:  netv1alpha1.VSphereDistributedNetworkRef{Name: "source-vdn"},
 			SubnetPath: targetSubnetPath,
 			DVPGMappings: []netv1alpha1.VDNSubnetLinkDVPGMapping{
-				{DVPGID: "dvportgroup-100", PortSettingPath: targetSubnetPath + "/port-settings/first"},
-				{DVPGID: "dvportgroup-200", PortSettingPath: targetSubnetPath + "/port-settings/second"},
+				{PortGroupID: "dvportgroup-100", PortSettingPath: targetSubnetPath + "/port-settings/first"},
+				{PortGroupID: "dvportgroup-200", PortSettingPath: targetSubnetPath + "/port-settings/second"},
 			},
 		},
 	}
@@ -39,10 +39,14 @@ func TestVDNSubnetLinkReferenceValidation(t *testing.T) {
 	}{
 		{"empty-source-name", func(o *netv1alpha1.VDNSubnetLink) { o.Spec.SourceVDN.Name = "" }, "sourceVDN"},
 		{"bad-source-name", func(o *netv1alpha1.VDNSubnetLink) { o.Spec.SourceVDN.Name = "ns/vdn" }, "sourceVDN.name"},
-		{"qualified-dvpg", func(o *netv1alpha1.VDNSubnetLink) { o.Spec.DVPGMappings[0].DVPGID = "cm-1:dvportgroup-100" }, "dvpgID"},
+		{"qualified-dvpg", func(o *netv1alpha1.VDNSubnetLink) {
+			o.Spec.DVPGMappings[0].PortGroupID = "cm-1:dvportgroup-100"
+		}, "portGroupID"},
 		{"bad-subnet-path", func(o *netv1alpha1.VDNSubnetLink) { o.Spec.SubnetPath = "unqualified-subnet" }, "subnetPath"},
 		{"no-mappings", func(o *netv1alpha1.VDNSubnetLink) { o.Spec.DVPGMappings = nil }, "dvpgMappings"},
-		{"duplicate-dvpg", func(o *netv1alpha1.VDNSubnetLink) { o.Spec.DVPGMappings[1].DVPGID = o.Spec.DVPGMappings[0].DVPGID }, "dvpgMappings"},
+		{"duplicate-dvpg", func(o *netv1alpha1.VDNSubnetLink) {
+			o.Spec.DVPGMappings[1].PortGroupID = o.Spec.DVPGMappings[0].PortGroupID
+		}, "dvpgMappings"},
 		{"other-subnet", func(o *netv1alpha1.VDNSubnetLink) {
 			o.Spec.DVPGMappings[0].PortSettingPath = targetSubnetPath + "-other/port-settings/first"
 		}, "non-default child"},
@@ -75,7 +79,7 @@ func TestVDNSubnetLinkRejectsEmptyMappingFields(t *testing.T) {
 		path  string
 	}{
 		{"subnetPath", "/spec/subnetPath"},
-		{"dvpgID", "/spec/dvpgMappings/0/dvpgID"},
+		{"portGroupID", "/spec/dvpgMappings/0/portGroupID"},
 		{"portSettingPath", "/spec/dvpgMappings/0/portSettingPath"},
 	} {
 		t.Run(tc.field, func(t *testing.T) {
@@ -91,8 +95,8 @@ func TestVDNSubnetLinkRejectsEmptyMappingFields(t *testing.T) {
 func TestVDNSubnetLinkReadiness(t *testing.T) {
 	link := vdnSubnetLink("link-readiness")
 	source := validVDS(link.Spec.SourceVDN.Name)
-	source.Spec.PortGroupID = link.Spec.DVPGMappings[0].DVPGID
-	source.Spec.PortGroupIDs = []string{link.Spec.DVPGMappings[0].DVPGID, link.Spec.DVPGMappings[1].DVPGID}
+	source.Spec.PortGroupID = link.Spec.DVPGMappings[0].PortGroupID
+	source.Spec.PortGroupIDs = []string{link.Spec.DVPGMappings[0].PortGroupID, link.Spec.DVPGMappings[1].PortGroupID}
 	if err := k8sClient.Create(testCtx, source); err != nil {
 		t.Fatalf("create source VDN: %v", err)
 	}

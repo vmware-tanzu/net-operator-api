@@ -74,8 +74,8 @@ type VSphereDistributedNetworkCondition struct {
 
 // +kubebuilder:validation:XValidation:rule="(has(self.ipAssignmentMode) && (self.ipAssignmentMode == 'dhcp' || self.ipAssignmentMode == 'none')) ? (!has(self.gateway) || self.gateway == '') : true",message="Gateway must be empty when IpAssignmentMode is dhcp or none"
 // +kubebuilder:validation:XValidation:rule="(has(self.ipAssignmentMode) && (self.ipAssignmentMode == 'dhcp' || self.ipAssignmentMode == 'none')) ? (!has(self.subnetMask) || self.subnetMask == '') : true",message="SubnetMask must be empty when IpAssignmentMode is dhcp or none"
-// +kubebuilder:validation:XValidation:rule="(has(self.ipAssignmentMode) && (self.ipAssignmentMode == 'dhcp' || self.ipAssignmentMode == 'none')) ? (!has(self.addressRanges) || size(self.addressRanges) == 0) : true",message="AddressRanges must be empty when IpAssignmentMode is dhcp or none"
-// +kubebuilder:validation:XValidation:rule="(has(self.ipAssignmentMode) && (self.ipAssignmentMode == 'dhcp' || self.ipAssignmentMode == 'none')) ? (!has(self.ipPools) || size(self.ipPools) == 0) : true",message="IPPools must be empty when IpAssignmentMode is dhcp or none"
+// +kubebuilder:validation:XValidation:rule="!has(self.ipAssignmentMode) || self.ipAssignmentMode == 'staticpool' || (has(self.ipv6AssignmentMode) && self.ipv6AssignmentMode == 'staticpool') || !has(self.addressRanges) || size(self.addressRanges) == 0",message="addressRanges must be empty unless either IP assignment mode is staticpool"
+// +kubebuilder:validation:XValidation:rule="!has(self.ipAssignmentMode) || self.ipAssignmentMode == 'staticpool' || (has(self.ipv6AssignmentMode) && self.ipv6AssignmentMode == 'staticpool') || !has(self.ipPools) || size(self.ipPools) == 0",message="ipPools must be empty unless either IP assignment mode is staticpool"
 // +kubebuilder:validation:XValidation:rule="(!has(self.ipAssignmentMode) || self.ipAssignmentMode == 'staticpool') ? (has(self.gateway) && self.gateway != '') : true",message="Gateway is required when IpAssignmentMode is staticpool or unset"
 // +kubebuilder:validation:XValidation:rule="(!has(self.ipAssignmentMode) || self.ipAssignmentMode == 'staticpool') ? (has(self.subnetMask) && self.subnetMask != '') : true",message="SubnetMask is required when IpAssignmentMode is staticpool or unset"
 // +kubebuilder:validation:XValidation:rule="!has(self.portGroupIDs) || size(self.portGroupIDs) == 0 || self.portGroupIDs[0] == self.portGroupID",message="portGroupIDs[0] must equal portGroupID when portGroupIDs is set"
@@ -97,7 +97,7 @@ type VSphereDistributedNetworkSpec struct {
 	PortGroupIDs []string `json:"portGroupIDs,omitempty"`
 
 	// ipAssignmentMode to use for IPv4 addresses on network interfaces.
-	// For IPAssignmentModeDHCP and IPAssignmentModeNone, the IPv4 IPPools, Gateway and SubnetMask
+	// For IPAssignmentModeDHCP and IPAssignmentModeNone, the Gateway and SubnetMask
 	// fields should be empty/unset. When using IPAssignmentModeNone, no IPv4 IP will be assigned
 	// and no DHCP client will be configured.
 	// Note: For IPv6 address assignment, see IPv6AssignmentMode.
@@ -114,9 +114,8 @@ type VSphereDistributedNetworkSpec struct {
 	// +optional
 	IPv6AssignmentMode IPAssignmentModeType `json:"ipv6AssignmentMode,omitempty"`
 
-	// IPPools references list of IPPool objects. This field should only be set when using
-	// IPAssignmentModeStaticPool. For all other modes (IPAssignmentModeDHCP, IPAssignmentModeNone), this should be set
-	// to an empty list.
+	// IPPools references list of IPPool objects. At least one address family must use
+	// IPAssignmentModeStaticPool to supply pool references. An unset IPv4 mode counts as staticpool.
 	// When addressRanges is non-empty, the operator reconciles ipPools against those ranges:
 	// references that do not correspond to any address range are removed, new references are added
 	// where needed, and every retained reference (including ones that already matched a range) is reconciled.

@@ -70,19 +70,17 @@ const (
 )
 
 // VSphereDistributedConfig specifies the vSphere Distributed (VDS) network
-// configuration for a namespace.
+// configuration for a namespace or a workload network template.
 //
 // +kubebuilder:validation:XValidation:rule="self.networks.exists(n, n.name == self.defaultNetwork)",message="defaultNetwork must match the name of one of the entries in networks"
-// +kubebuilder:validation:XValidation:rule="oldSelf.defaultNetwork == '' || self.defaultNetwork == oldSelf.defaultNetwork",message="defaultNetwork is immutable once set"
 type VSphereDistributedConfig struct {
 	// networks lists the VSphereDistributedNetwork resources to present inside
 	// each associated Namespace. Each entry results in a corresponding Network
 	// created inside each associated Namespace, with a reference to the
 	// corresponding VSphereDistributedNetwork. When an entry is removed from
 	// this list, the corresponding Network is deleted from all associated
-	// Namespaces. At least one entry is required; the entry referenced by
-	// defaultNetwork cannot be removed once Namespaces are associated
-	// with this NamespaceNetworkConfiguration.
+	// Namespaces. At least one entry is required. When removing the current
+	// default, set defaultNetwork to an entry in the updated network list.
 	//
 	// +required
 	// +kubebuilder:validation:MinItems=1
@@ -101,9 +99,6 @@ type VSphereDistributedConfig struct {
 	// cannot serve as a workload default. If either IPv4 or IPv6 (or both)
 	// has IP assignment enabled (e.g. staticpool or dhcp), it is valid as a default
 	// network.
-	//
-	// This field is immutable once set and cannot be removed while Namespaces
-	// are associated with this NamespaceNetworkConfiguration.
 	//
 	// +required
 	// +kubebuilder:validation:MinLength=1

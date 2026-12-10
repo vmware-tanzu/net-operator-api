@@ -82,6 +82,8 @@ type VDNSubnetLinkStatus struct {
 
 // VDNSubnetLink maps a legacy VSphereDistributedNetwork to a target NSX VPC
 // Subnet and the PortSettings needed to preserve its workload attachments.
+// While a VDNSubnetLink references a VSphereDistributedNetwork, a webhook
+// prevents that VSphereDistributedNetwork from being modified.
 // The migration operator sets an owner reference to the source
 // VSphereDistributedNetwork so Kubernetes garbage-collects the link when the
 // source is deleted.

@@ -219,6 +219,27 @@ func TestWorkloadNetworkConfiguration_VDSEntryWithVDSConfig_Admitted(t *testing.
 	defer func() { _ = k8sClient.Delete(testCtx, obj) }()
 }
 
+func TestWorkloadNetworkConfiguration_VDSDefaultNetworkUpdate(t *testing.T) {
+	wnc := vdsWNC()
+	if err := k8sClient.Create(testCtx, wnc); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	defer func() { _ = k8sClient.Delete(testCtx, wnc) }()
+
+	const target = "new-workload-network"
+	config := &wnc.Spec.Providers[0].SystemConfiguration.VSphereDistributedConfig
+	config.Networks = []netv1alpha1.VSphereDistributedNetworkRef{{Name: target}}
+	config.DefaultNetwork = target
+	if err := k8sClient.Update(testCtx, wnc); err != nil {
+		t.Fatalf("expected replacement of the default network to be admitted, got: %v", err)
+	}
+
+	wnc.Spec.Providers[0].SystemConfiguration.VSphereDistributedConfig.DefaultNetwork = "unlisted-network"
+	if err := k8sClient.Update(testCtx, wnc); err == nil || !strings.Contains(err.Error(), "defaultNetwork must match") {
+		t.Fatalf("expected rejection containing %q, got: %v", "defaultNetwork must match", err)
+	}
+}
+
 func TestWorkloadNetworkConfiguration_NSXTier1EntryWithVDSConfig_Rejected(t *testing.T) {
 	obj := unstrWNC(wncDefaultName, map[string]interface{}{
 		"providers": []interface{}{

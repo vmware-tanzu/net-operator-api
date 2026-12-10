@@ -389,10 +389,10 @@ func TestNamespaceNetworkConfiguration_VDSDefaultNetworkMismatch_Rejected(t *tes
 }
 
 // -----------------------------------------------------------------------
-// vSphere Distributed Config — updates and immutability
+// vSphere Distributed Config — updates
 // -----------------------------------------------------------------------
 
-func TestNamespaceNetworkConfiguration_VDSUpdateChangeDefaultNetwork_Rejected(t *testing.T) {
+func TestNamespaceNetworkConfiguration_VDSUpdateChangeDefaultNetwork_Admitted(t *testing.T) {
 	obj := vdsNNC("test-upd-change-default", testNamespaceA, testNamespaceB)
 	if err := k8sClient.Create(testCtx, obj); err != nil {
 		t.Fatalf("create: %v", err)
@@ -405,8 +405,8 @@ func TestNamespaceNetworkConfiguration_VDSUpdateChangeDefaultNetwork_Rejected(t 
 	}
 
 	fetched.Spec.VSphereDistributedConfig.DefaultNetwork = testNamespaceB
-	if err := k8sClient.Update(testCtx, fetched); err == nil || !strings.Contains(err.Error(), "defaultNetwork is immutable") {
-		t.Fatalf("expected rejection containing %q, got: %v", "defaultNetwork is immutable", err)
+	if err := k8sClient.Update(testCtx, fetched); err != nil {
+		t.Fatalf("expected admission, got: %v", err)
 	}
 }
 

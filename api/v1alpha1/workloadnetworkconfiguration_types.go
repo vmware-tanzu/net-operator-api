@@ -73,7 +73,6 @@ type WorkloadNetworkConfig struct {
 	// Applicable only when the provider type is nsx-tier1.
 	//
 	// +optional
-	//nolint:kubeapilinter // Preserve explicitly supplied empty Tier-1 configuration for compatibility.
 	NSXTier1Config *WLNCNSXTier1Config `json:"nsxTier1Config,omitempty,omitzero"`
 }
 
@@ -84,8 +83,7 @@ type WLNCNSXTier1Config struct {
 	NSXTier1Config `json:",inline"`
 
 	// edgeCluster is the NSX Edge Cluster Policy ID used by NCP as the
-	// Supervisor default, not a Policy path. Namespace-level Edge Cluster
-	// configuration is not supported; this field is available only in WLNC.
+	// Supervisor default.
 	//
 	// +optional
 	// +kubebuilder:validation:MinLength=1

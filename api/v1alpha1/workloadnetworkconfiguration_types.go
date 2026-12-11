@@ -50,13 +50,13 @@ type NetworkProviderEntry struct {
 	// systemConfiguration holds the provider-specific Supervisor defaults.
 	//
 	// +required
-	SystemConfiguration *WorkloadNetworkConfig `json:"systemConfiguration,omitempty"`
+	SystemConfiguration *DefaultNetworkConfigs `json:"systemConfiguration,omitempty"`
 }
 
-// WorkloadNetworkConfig holds the provider-specific Supervisor defaults.
+// DefaultNetworkConfigs holds the provider-specific Supervisor defaults.
 // It reuses namespace configuration types where their contracts match and extends
 // Tier-1 configuration with settings that are not supported at namespace scope.
-type WorkloadNetworkConfig struct {
+type DefaultNetworkConfigs struct {
 	// vsphereDistributedConfig contains the VDS network configuration.
 	// Required when the provider type is vsphere-distributed.
 	//

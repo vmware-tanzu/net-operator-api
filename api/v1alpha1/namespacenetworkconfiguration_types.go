@@ -454,7 +454,7 @@ type NSXTier1Config struct {
 }
 
 // NamespaceNetworkConfig holds the provider-specific namespace configuration.
-// WorkloadNetworkConfiguration uses WorkloadNetworkConfig to allow additional
+// WorkloadNetworkConfiguration uses DefaultNetworkConfigs to allow additional
 // Supervisor settings without exposing them in the namespace API.
 type NamespaceNetworkConfig struct {
 	// vsphereDistributedConfig contains the vSphere Distributed (VDS) network

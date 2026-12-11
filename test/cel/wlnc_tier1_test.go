@@ -246,7 +246,7 @@ func TestWorkloadNetworkConfiguration_Tier0GatewayID(t *testing.T) {
 					ActiveSystemProvider: netv1alpha1.NetworkProviderNSXTier1,
 					Providers: []netv1alpha1.NetworkProviderEntry{{
 						Type: netv1alpha1.NetworkProviderNSXTier1,
-						SystemConfiguration: &netv1alpha1.WorkloadNetworkConfig{
+						SystemConfiguration: &netv1alpha1.DefaultNetworkConfigs{
 							NSXTier1Config: &netv1alpha1.WLNCNSXTier1Config{NSXTier1Config: netv1alpha1.NSXTier1Config{Tier0Gateway: value}},
 						},
 					}},
@@ -287,7 +287,7 @@ func TestWorkloadNetworkConfiguration_Tier1NetworkConfig(t *testing.T) {
 					ActiveSystemProvider: netv1alpha1.NetworkProviderNSXTier1,
 					Providers: []netv1alpha1.NetworkProviderEntry{{
 						Type: netv1alpha1.NetworkProviderNSXTier1,
-						SystemConfiguration: &netv1alpha1.WorkloadNetworkConfig{NSXTier1Config: &netv1alpha1.WLNCNSXTier1Config{
+						SystemConfiguration: &netv1alpha1.DefaultNetworkConfigs{NSXTier1Config: &netv1alpha1.WLNCNSXTier1Config{
 							EdgeCluster: "edge-policy-id", NSXTier1Config: netv1alpha1.NSXTier1Config{
 								Tier0Gateway: "ContainerT0", NamespaceCIDRs: []string{"172.26.0.0/16"},
 								IngressCIDRs: []string{"192.168.123.0/24"}, EgressCIDRs: tc.egressCIDRs,

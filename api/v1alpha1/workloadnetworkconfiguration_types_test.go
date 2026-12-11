@@ -9,7 +9,7 @@ import "testing"
 func TestWorkloadNetworkConfigurationDeepCopyTier1Config(t *testing.T) {
 	original := &WorkloadNetworkConfiguration{
 		Spec: WorkloadNetworkConfigurationSpec{
-			Providers: []NetworkProviderEntry{{SystemConfiguration: &WorkloadNetworkConfig{
+			Providers: []NetworkProviderEntry{{SystemConfiguration: &DefaultNetworkConfigs{
 				NSXTier1Config: &WLNCNSXTier1Config{
 					NSXTier1Config: NSXTier1Config{NamespaceCIDRs: []string{"172.26.0.0/16"}},
 					EdgeCluster:    "edge-original",

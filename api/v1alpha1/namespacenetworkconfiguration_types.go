@@ -314,23 +314,23 @@ type VPCConfig struct {
 	DefaultIPv6PrefixLength int32 `json:"defaultIPv6PrefixLength,omitempty"`
 }
 
-// NSXLoadBalancerSize defines the load balancer size for an NSX-backed namespace.
+// NSXLoadBalancerSize defines the load balancer size for NSX Tier-1 defaults and namespace overrides.
 //
-// +kubebuilder:validation:Enum=Small;Medium;Large
+// +kubebuilder:validation:Enum=SMALL;MEDIUM;LARGE
 type NSXLoadBalancerSize string
 
 const (
 	// NSXLoadBalancerSizeSmall is a small load balancer service size.
 	// The actual capacity and support depend on factors such as the underlying load balancer infrastructure, provider configuration, and NSX Edge Node sizing.
-	NSXLoadBalancerSizeSmall NSXLoadBalancerSize = "Small"
+	NSXLoadBalancerSizeSmall NSXLoadBalancerSize = "SMALL"
 
 	// NSXLoadBalancerSizeMedium is a medium load balancer service size.
 	// The actual capacity and support depend on factors such as the underlying load balancer infrastructure, provider configuration, and NSX Edge Node sizing.
-	NSXLoadBalancerSizeMedium NSXLoadBalancerSize = "Medium"
+	NSXLoadBalancerSizeMedium NSXLoadBalancerSize = "MEDIUM"
 
 	// NSXLoadBalancerSizeLarge is a large load balancer service size.
 	// The actual capacity and support depend on factors such as the underlying load balancer infrastructure, provider configuration, and NSX Edge Node sizing.
-	NSXLoadBalancerSizeLarge NSXLoadBalancerSize = "Large"
+	NSXLoadBalancerSizeLarge NSXLoadBalancerSize = "LARGE"
 )
 
 // NSXTier1RoutingMode defines the routing mode for an NSX Tier-1 namespace.
@@ -412,9 +412,11 @@ type NSXTier1Config struct {
 	// +listType=atomic
 	EgressCIDRs []string `json:"egressCIDRs,omitempty"`
 
-	// tier0Gateway is the NSX policy path of the Tier-0 Gateway used for this
-	// namespace (e.g., /infra/tier-0s/<t0-id>). When unset, the cluster-level Tier-0 Gateway from the global NSX Container Plugin (NCP)
-	// configuration is applied. Leaving this field unset allows partial overrides of other parameters.
+	// tier0Gateway is the NSX Tier-0 Gateway resource ID, not a Policy path.
+	// For a VRF override, use the VRF gateway's own resource ID.
+	// When unset, the cluster-level Tier-0 Gateway from the global NSX Container
+	// Plugin (NCP) configuration is applied. Leaving this field unset allows
+	// partial overrides of other parameters.
 	// This field is immutable once set.
 	//
 	// +optional
@@ -444,17 +446,16 @@ type NSXTier1Config struct {
 	RoutingMode NSXTier1RoutingMode `json:"routingMode,omitempty"`
 
 	// loadBalancerSize specifies the size of the NSX Load Balancer provisioned
-	// for this namespace. When unset, defaults programmatically to Small.
+	// for this namespace. When unset, defaults programmatically to SMALL.
 	// This field is immutable once set.
 	//
 	// +optional
 	LoadBalancerSize NSXLoadBalancerSize `json:"loadBalancerSize,omitempty"`
 }
 
-// NamespaceNetworkConfig holds the provider-specific fields that are shared
-// between NamespaceNetworkSpec and WorkloadNetworkConfiguration's per-provider
-// system templates. Adding new provider config fields here makes them
-// automatically available in both APIs.
+// NamespaceNetworkConfig holds the provider-specific namespace configuration.
+// WorkloadNetworkConfiguration uses DefaultNetworkConfigs to allow additional
+// Supervisor settings without exposing them in the namespace API.
 type NamespaceNetworkConfig struct {
 	// vsphereDistributedConfig contains the vSphere Distributed (VDS) network
 	// configuration. Required when type is vsphere-distributed.

@@ -39,7 +39,7 @@ const (
 // +kubebuilder:validation:XValidation:rule="self.type == 'nsx-tier1' || !has(self.systemConfiguration.nsxTier1Config)",message="systemConfiguration.nsxTier1Config may only be set when type is nsx-tier1"
 
 // NetworkProviderEntry pairs a network provider type with its system-level
-// NamespaceNetworkConfiguration template. Exactly one entry per type is allowed
+// configuration. Exactly one entry per type is allowed
 // (enforced via listType=map on the providers field).
 type NetworkProviderEntry struct {
 	// type identifies the network provider for this entry.
@@ -47,10 +47,49 @@ type NetworkProviderEntry struct {
 	// +required
 	Type NetworkProvider `json:"type,omitempty"`
 
-	// systemConfiguration holds the provider-specific NNC template for this provider.
+	// systemConfiguration holds the provider-specific Supervisor defaults.
 	//
 	// +required
-	SystemConfiguration *NamespaceNetworkConfig `json:"systemConfiguration,omitempty"`
+	SystemConfiguration *DefaultNetworkConfigs `json:"systemConfiguration,omitempty"`
+}
+
+// DefaultNetworkConfigs holds the provider-specific Supervisor defaults.
+// It reuses namespace configuration types where their contracts match and extends
+// Tier-1 configuration with settings that are not supported at namespace scope.
+type DefaultNetworkConfigs struct {
+	// vsphereDistributedConfig contains the VDS network configuration.
+	// Required when the provider type is vsphere-distributed.
+	//
+	// +optional
+	VSphereDistributedConfig VSphereDistributedConfig `json:"vsphereDistributedConfig,omitempty,omitzero"`
+
+	// vpcConfig contains the VPC network configuration.
+	// Required when the provider type is vpc.
+	//
+	// +optional
+	VPCConfig VPCConfig `json:"vpcConfig,omitempty,omitzero"`
+
+	// nsxTier1Config contains the Supervisor's default Tier-1 configuration.
+	// Applicable only when the provider type is nsx-tier1.
+	//
+	// +optional
+	NSXTier1Config *WLNCNSXTier1Config `json:"nsxTier1Config,omitempty,omitzero"`
+}
+
+// WLNCNSXTier1Config extends namespace Tier-1 settings with Supervisor defaults.
+// Its fields are flattened into systemConfiguration.nsxTier1Config in WLNC.
+type WLNCNSXTier1Config struct {
+	// NSXTier1Config provides the common Tier-1 fields and validation rules.
+	NSXTier1Config `json:",inline"`
+
+	// edgeCluster is the NSX Edge Cluster Policy ID used by NCP as the
+	// Supervisor default.
+	//
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=256
+	// +kubebuilder:validation:Pattern=`^[^/]+$`
+	EdgeCluster string `json:"edgeCluster,omitempty"`
 }
 
 // +kubebuilder:validation:XValidation:rule="self.providers.exists(p, p.type == self.activeSystemProvider)",message="activeSystemProvider must reference a provider type declared in providers"

@@ -47,7 +47,10 @@ type NetworkProviderEntry struct {
 	// +required
 	Type NetworkProvider `json:"type,omitempty"`
 
-	// systemConfiguration holds the provider-specific Supervisor defaults.
+	// systemConfiguration contains Supervisor-level network configuration for
+	// this provider. It includes settings for the Supervisor's system network
+	// and provider-wide settings that can serve as defaults for namespace
+	// networking. How these settings are applied depends on the provider.
 	//
 	// +required
 	SystemConfiguration *DefaultNetworkConfigs `json:"systemConfiguration,omitempty"`

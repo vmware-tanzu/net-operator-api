@@ -316,21 +316,21 @@ type VPCConfig struct {
 
 // NSXLoadBalancerSize defines the load balancer size for NSX Tier-1 defaults and namespace overrides.
 //
-// +kubebuilder:validation:Enum=SMALL;MEDIUM;LARGE
+// +kubebuilder:validation:Enum=Small;Medium;Large
 type NSXLoadBalancerSize string
 
 const (
 	// NSXLoadBalancerSizeSmall is a small load balancer service size.
 	// The actual capacity and support depend on factors such as the underlying load balancer infrastructure, provider configuration, and NSX Edge Node sizing.
-	NSXLoadBalancerSizeSmall NSXLoadBalancerSize = "SMALL"
+	NSXLoadBalancerSizeSmall NSXLoadBalancerSize = "Small"
 
 	// NSXLoadBalancerSizeMedium is a medium load balancer service size.
 	// The actual capacity and support depend on factors such as the underlying load balancer infrastructure, provider configuration, and NSX Edge Node sizing.
-	NSXLoadBalancerSizeMedium NSXLoadBalancerSize = "MEDIUM"
+	NSXLoadBalancerSizeMedium NSXLoadBalancerSize = "Medium"
 
 	// NSXLoadBalancerSizeLarge is a large load balancer service size.
 	// The actual capacity and support depend on factors such as the underlying load balancer infrastructure, provider configuration, and NSX Edge Node sizing.
-	NSXLoadBalancerSizeLarge NSXLoadBalancerSize = "LARGE"
+	NSXLoadBalancerSizeLarge NSXLoadBalancerSize = "Large"
 )
 
 // NSXTier1RoutingMode defines the routing mode for an NSX Tier-1 namespace.
@@ -446,7 +446,7 @@ type NSXTier1Config struct {
 	RoutingMode NSXTier1RoutingMode `json:"routingMode,omitempty"`
 
 	// loadBalancerSize specifies the size of the NSX Load Balancer provisioned
-	// for this namespace. When unset, defaults programmatically to SMALL.
+	// for this namespace. When unset, defaults programmatically to Small.
 	// This field is immutable once set.
 	//
 	// +optional

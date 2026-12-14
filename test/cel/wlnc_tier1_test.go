@@ -21,13 +21,13 @@ func TestTier1LoadBalancerSize(t *testing.T) {
 				value interface{}
 				valid bool
 			}{
-				{name: "SMALL", value: "SMALL", valid: true},
-				{name: "MEDIUM", value: "MEDIUM", valid: true},
-				{name: "LARGE", value: "LARGE", valid: true},
+				{name: "Small", value: "Small", valid: true},
+				{name: "Medium", value: "Medium", valid: true},
+				{name: "Large", value: "Large", valid: true},
 				{name: "omitted", valid: true},
-				{name: "Small", value: "Small"},
-				{name: "Medium", value: "Medium"},
-				{name: "Large", value: "Large"},
+				{name: "SMALL", value: "SMALL"},
+				{name: "MEDIUM", value: "MEDIUM"},
+				{name: "LARGE", value: "LARGE"},
 				{name: "lowercase", value: "small"},
 				{name: "empty", value: ""},
 			} {

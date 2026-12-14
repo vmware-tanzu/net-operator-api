@@ -64,13 +64,13 @@ type DefaultNetworkConfigs struct {
 	// Required when the provider type is vsphere-distributed.
 	//
 	// +optional
-	VSphereDistributedConfig VSphereDistributedConfig `json:"vsphereDistributedConfig,omitempty,omitzero"`
+	VSphereDistributedConfig *VSphereDistributedConfig `json:"vsphereDistributedConfig,omitempty,omitzero"`
 
 	// vpcConfig contains the VPC network configuration.
 	// Required when the provider type is vpc.
 	//
 	// +optional
-	VPCConfig VPCConfig `json:"vpcConfig,omitempty,omitzero"`
+	VPCConfig *VPCConfig `json:"vpcConfig,omitempty,omitzero"`
 
 	// nsxTier1Config contains the Supervisor's default Tier-1 configuration.
 	// Applicable only when the provider type is nsx-tier1.

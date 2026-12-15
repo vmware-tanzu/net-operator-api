@@ -105,8 +105,8 @@ func TestWorkloadNetworkConfiguration_DNSZonesPersisted(t *testing.T) {
 		Spec: netv1alpha1.WorkloadNetworkConfigurationSpec{
 			Providers: []netv1alpha1.NetworkProviderEntry{{
 				Type: netv1alpha1.NetworkProviderVPC,
-				SystemConfiguration: &netv1alpha1.NamespaceNetworkConfig{
-					VPCConfig: netv1alpha1.VPCConfig{VPC: testVPCPathFull, DNSZones: zones},
+				SystemConfiguration: &netv1alpha1.DefaultNetworkConfigs{
+					VPCConfig: &netv1alpha1.VPCConfig{VPC: testVPCPathFull, DNSZones: zones},
 				},
 			}},
 			ActiveSystemProvider: netv1alpha1.NetworkProviderVPC,

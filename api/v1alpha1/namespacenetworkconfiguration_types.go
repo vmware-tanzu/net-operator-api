@@ -314,7 +314,7 @@ type VPCConfig struct {
 	DefaultIPv6PrefixLength int32 `json:"defaultIPv6PrefixLength,omitempty"`
 }
 
-// NSXLoadBalancerSize defines the load balancer size for an NSX-backed namespace.
+// NSXLoadBalancerSize defines the load balancer size for NSX Tier-1 defaults and namespace overrides.
 //
 // +kubebuilder:validation:Enum=Small;Medium;Large
 type NSXLoadBalancerSize string
@@ -412,9 +412,11 @@ type NSXTier1Config struct {
 	// +listType=atomic
 	EgressCIDRs []string `json:"egressCIDRs,omitempty"`
 
-	// tier0Gateway is the NSX policy path of the Tier-0 Gateway used for this
-	// namespace (e.g., /infra/tier-0s/<t0-id>). When unset, the cluster-level Tier-0 Gateway from the global NSX Container Plugin (NCP)
-	// configuration is applied. Leaving this field unset allows partial overrides of other parameters.
+	// tier0Gateway is the NSX Tier-0 Gateway resource ID, not a Policy path.
+	// For a VRF override, use the VRF gateway's own resource ID.
+	// When unset, the cluster-level Tier-0 Gateway from the global NSX Container
+	// Plugin (NCP) configuration is applied. Leaving this field unset allows
+	// partial overrides of other parameters.
 	// This field is immutable once set.
 	//
 	// +optional
@@ -451,10 +453,9 @@ type NSXTier1Config struct {
 	LoadBalancerSize NSXLoadBalancerSize `json:"loadBalancerSize,omitempty"`
 }
 
-// NamespaceNetworkConfig holds the provider-specific fields that are shared
-// between NamespaceNetworkSpec and WorkloadNetworkConfiguration's per-provider
-// system templates. Adding new provider config fields here makes them
-// automatically available in both APIs.
+// NamespaceNetworkConfig holds the provider-specific namespace configuration.
+// WorkloadNetworkConfiguration uses DefaultNetworkConfigs to allow additional
+// Supervisor settings without exposing them in the namespace API.
 type NamespaceNetworkConfig struct {
 	// vsphereDistributedConfig contains the vSphere Distributed (VDS) network
 	// configuration. Required when type is vsphere-distributed.

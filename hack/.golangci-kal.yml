@@ -73,6 +73,11 @@ linters:
       - .*_test\.go$
       - (^|/)test/
     rules:
+      # Keep WLNC provider blocks as optional pointers without changing the policy for existing APIs.
+      - path: '(^|/)api/v1alpha1/workloadnetworkconfiguration_types\.go$'
+        text: '^optionalfields: field DefaultNetworkConfigs\.(VSphereDistributedConfig|VPCConfig) does not allow the zero value\. The field does not need to be a pointer\.$'
+        linters:
+          - kubeapilinter
       # KAL runs _only_ on API dirs (paths relative to component root)
       - path-except: '(^|/)(api)/'
         linters:

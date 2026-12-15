@@ -16,9 +16,9 @@ import (
 )
 
 // vdsSystemConfig returns a minimal valid vsphere-distributed system configuration.
-func vdsSystemConfig() *netv1alpha1.NamespaceNetworkConfig {
-	return &netv1alpha1.NamespaceNetworkConfig{
-		VSphereDistributedConfig: netv1alpha1.VSphereDistributedConfig{
+func vdsSystemConfig() *netv1alpha1.DefaultNetworkConfigs {
+	return &netv1alpha1.DefaultNetworkConfigs{
+		VSphereDistributedConfig: &netv1alpha1.VSphereDistributedConfig{
 			Networks:       []netv1alpha1.VSphereDistributedNetworkRef{{Name: wncSystemNetName}},
 			DefaultNetwork: wncSystemNetName,
 		},
@@ -174,8 +174,8 @@ func TestWorkloadNetworkConfiguration_TwoSupportedProviders_Admitted(t *testing.
 		Spec: netv1alpha1.WorkloadNetworkConfigurationSpec{
 			Providers: []netv1alpha1.NetworkProviderEntry{
 				{Type: netv1alpha1.NetworkProviderVSphereDistributed, SystemConfiguration: vdsSystemConfig()},
-				{Type: netv1alpha1.NetworkProviderVPC, SystemConfiguration: &netv1alpha1.NamespaceNetworkConfig{
-					VPCConfig: netv1alpha1.VPCConfig{VPC: testWNCVPCPath},
+				{Type: netv1alpha1.NetworkProviderVPC, SystemConfiguration: &netv1alpha1.DefaultNetworkConfigs{
+					VPCConfig: &netv1alpha1.VPCConfig{VPC: testWNCVPCPath},
 				}},
 			},
 			ActiveSystemProvider: netv1alpha1.NetworkProviderVSphereDistributed,
@@ -244,8 +244,8 @@ func TestWorkloadNetworkConfiguration_VPCEntryWithVPCConfig_Admitted(t *testing.
 		ObjectMeta: metav1.ObjectMeta{Name: wncDefaultName},
 		Spec: netv1alpha1.WorkloadNetworkConfigurationSpec{
 			Providers: []netv1alpha1.NetworkProviderEntry{
-				{Type: netv1alpha1.NetworkProviderVPC, SystemConfiguration: &netv1alpha1.NamespaceNetworkConfig{
-					VPCConfig: netv1alpha1.VPCConfig{VPC: testWNCVPCPath},
+				{Type: netv1alpha1.NetworkProviderVPC, SystemConfiguration: &netv1alpha1.DefaultNetworkConfigs{
+					VPCConfig: &netv1alpha1.VPCConfig{VPC: testWNCVPCPath},
 				}},
 			},
 			ActiveSystemProvider: netv1alpha1.NetworkProviderVPC,
@@ -264,8 +264,8 @@ func TestWorkloadNetworkConfiguration_VPCEntryWithIPv6AndDualStack_Admitted(t *t
 			Providers: []netv1alpha1.NetworkProviderEntry{
 				{
 					Type: netv1alpha1.NetworkProviderVPC,
-					SystemConfiguration: &netv1alpha1.NamespaceNetworkConfig{
-						VPCConfig: netv1alpha1.VPCConfig{
+					SystemConfiguration: &netv1alpha1.DefaultNetworkConfigs{
+						VPCConfig: &netv1alpha1.VPCConfig{
 							DefaultIPv6PrefixLength: 64,
 							AutoCreateConfig: netv1alpha1.AutoCreateVPCConfig{
 								NSXProject:             "/infra/projects/proj-1",
@@ -313,8 +313,8 @@ func TestWorkloadNetworkConfiguration_SwitchActiveSystemProviderToDeclaredProvid
 		Spec: netv1alpha1.WorkloadNetworkConfigurationSpec{
 			Providers: []netv1alpha1.NetworkProviderEntry{
 				{Type: netv1alpha1.NetworkProviderVSphereDistributed, SystemConfiguration: vdsSystemConfig()},
-				{Type: netv1alpha1.NetworkProviderVPC, SystemConfiguration: &netv1alpha1.NamespaceNetworkConfig{
-					VPCConfig: netv1alpha1.VPCConfig{VPC: testWNCVPCPath},
+				{Type: netv1alpha1.NetworkProviderVPC, SystemConfiguration: &netv1alpha1.DefaultNetworkConfigs{
+					VPCConfig: &netv1alpha1.VPCConfig{VPC: testWNCVPCPath},
 				}},
 			},
 			ActiveSystemProvider: netv1alpha1.NetworkProviderVSphereDistributed,
@@ -778,4 +778,3 @@ func TestWorkloadNetworkConfiguration_NTPServerItemTooLong_Rejected(t *testing.T
 		t.Fatalf("expected rejection containing %q, got: %v", "253", err)
 	}
 }
-

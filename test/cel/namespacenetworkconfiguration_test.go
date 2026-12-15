@@ -2112,3 +2112,37 @@ func TestNamespaceNetworkConfiguration_Tier0GatewayID(t *testing.T) {
 		})
 	}
 }
+
+func TestNamespaceNetworkConfiguration_PrivateCIDRsClear_Rejected(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		omit bool
+	}{
+		{name: "omitted", omit: true},
+		{name: "empty"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			nnc := autoVpcNNC("test-vpc-cidr-clear-"+tc.name, testNSXProject, testVPCConnProfile)
+			nnc.Spec.VPCConfig.AutoCreateConfig.PrivateCIDRs = []string{testCIDR1}
+			if err := k8sClient.Create(testCtx, nnc); err != nil {
+				t.Fatalf("create: %v", err)
+			}
+			defer func() { _ = k8sClient.Delete(testCtx, nnc) }()
+
+			// Use unstructured so an explicit empty list is not dropped by omitempty.
+			fetched := unstrNNC(nnc.Name, nil)
+			if err := k8sClient.Get(testCtx, client.ObjectKeyFromObject(nnc), fetched); err != nil {
+				t.Fatalf("get: %v", err)
+			}
+			path := []string{"spec", "vpcConfig", "autoCreateConfig", "privateCIDRs"}
+			if tc.omit {
+				unstructured.RemoveNestedField(fetched.Object, path...)
+			} else if err := unstructured.SetNestedSlice(fetched.Object, []interface{}{}, path...); err != nil {
+				t.Fatalf("set empty privateCIDRs: %v", err)
+			}
+			if err := k8sClient.Update(testCtx, fetched); err == nil || !strings.Contains(err.Error(), "privateCIDRs is append-only") {
+				t.Fatalf("expected append-only rejection, got: %v", err)
+			}
+		})
+	}
+}

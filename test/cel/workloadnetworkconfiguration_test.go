@@ -778,3 +778,44 @@ func TestWorkloadNetworkConfiguration_NTPServerItemTooLong_Rejected(t *testing.T
 		t.Fatalf("expected rejection containing %q, got: %v", "253", err)
 	}
 }
+
+// WLNC pools are defaults for future namespaces; namespace-specific pools retain
+// their append-only validation in the NNC tests.
+func TestWorkloadNetworkConfiguration_PrivateCIDRsReplacement_Admitted(t *testing.T) {
+	config := &netv1alpha1.DefaultNetworkConfigs{
+		VPCConfig: &netv1alpha1.VPCConfig{
+			AutoCreateConfig: netv1alpha1.AutoCreateVPCConfig{
+				NSXProject:             testNSXProject,
+				VPCConnectivityProfile: testVPCConnProfile,
+				PrivateCIDRs:           []string{"172.26.0.0/16", "172.27.0.0/16"},
+			},
+		},
+	}
+	wnc := &netv1alpha1.WorkloadNetworkConfiguration{
+		ObjectMeta: metav1.ObjectMeta{Name: wncDefaultName},
+		Spec: netv1alpha1.WorkloadNetworkConfigurationSpec{
+			ActiveSystemProvider: netv1alpha1.NetworkProviderVPC,
+			Providers: []netv1alpha1.NetworkProviderEntry{{
+				Type: netv1alpha1.NetworkProviderVPC, SystemConfiguration: config,
+			}},
+		},
+	}
+	if err := k8sClient.Create(testCtx, wnc); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	defer func() { _ = k8sClient.Delete(testCtx, wnc) }()
+	for _, desired := range [][]string{
+		{"172.27.0.0/16"},
+		{"172.28.0.0/16", "fd00:100:64::/48"},
+		{"fd00:200:64::/48"},
+		{},
+	} {
+		if err := k8sClient.Get(testCtx, client.ObjectKeyFromObject(wnc), wnc); err != nil {
+			t.Fatalf("get: %v", err)
+		}
+		wnc.Spec.Providers[0].SystemConfiguration.VPCConfig.AutoCreateConfig.PrivateCIDRs = desired
+		if err := k8sClient.Update(testCtx, wnc); err != nil {
+			t.Fatalf("update defaults to %v: %v", desired, err)
+		}
+	}
+}

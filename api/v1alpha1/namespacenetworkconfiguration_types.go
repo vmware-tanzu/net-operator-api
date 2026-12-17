@@ -479,7 +479,8 @@ type NamespaceNetworkConfig struct {
 // for Namespaces associated with this NamespaceNetworkConfiguration.
 //
 // The type field selects the active network provider. For the vsphere-distributed
-// provider, vsphereDistributedConfig must be populated. For the vpc provider,
+// provider, vsphereDistributedConfig must be populated and its defaultNetwork
+// is immutable once set. For the vpc provider,
 // vpcConfig must be populated. For the nsx-tier1 provider, nsxTier1Config may
 // optionally be populated to override cluster-level NCP defaults; when absent
 // the namespace inherits those defaults. Only the config section corresponding
@@ -490,6 +491,7 @@ type NamespaceNetworkConfig struct {
 // +kubebuilder:validation:XValidation:rule="self.type == 'vsphere-distributed' ? (has(self.vsphereDistributedConfig) && has(self.vsphereDistributedConfig.networks) && self.vsphereDistributedConfig.networks.size() > 0) : true",message="vsphereDistributedConfig.networks must contain at least one entry when type is vsphere-distributed"
 // +kubebuilder:validation:XValidation:rule="self.type == 'vpc' ? (has(self.vpcConfig) && ((has(self.vpcConfig.vpc) && self.vpcConfig.vpc != '') || has(self.vpcConfig.autoCreateConfig))) : true",message="vpcConfig must have either vpc (pre-created VPC mode) or autoCreateConfig (auto-create VPC mode) set when type is vpc"
 // +kubebuilder:validation:XValidation:rule="self.type == 'vsphere-distributed' || !has(self.vsphereDistributedConfig)",message="vsphereDistributedConfig must not be populated when type is not vsphere-distributed"
+// +kubebuilder:validation:XValidation:rule="!has(oldSelf.vsphereDistributedConfig) || !has(self.vsphereDistributedConfig) || oldSelf.vsphereDistributedConfig.defaultNetwork == '' || self.vsphereDistributedConfig.defaultNetwork == oldSelf.vsphereDistributedConfig.defaultNetwork",message="defaultNetwork is immutable once set",fieldPath=".vsphereDistributedConfig.defaultNetwork"
 // +kubebuilder:validation:XValidation:rule="self.type == 'vpc' || !has(self.vpcConfig)",message="vpcConfig must not be populated when type is not vpc"
 // +kubebuilder:validation:XValidation:rule="self.type == 'nsx-tier1' || !has(self.nsxTier1Config)",message="nsxTier1Config must not be populated when type is not nsx-tier1"
 // +kubebuilder:validation:XValidation:rule="has(self.nsxTier1Config) == has(oldSelf.nsxTier1Config)",message="the presence of nsxTier1Config is immutable once the resource is created (cannot transition between inherit and override modes post-creation)"

@@ -227,7 +227,7 @@ func TestWorkloadNetworkConfiguration_VDSDefaultNetworkUpdate(t *testing.T) {
 	defer func() { _ = k8sClient.Delete(testCtx, wnc) }()
 
 	const target = "new-workload-network"
-	config := &wnc.Spec.Providers[0].SystemConfiguration.VSphereDistributedConfig
+	config := wnc.Spec.Providers[0].SystemConfiguration.VSphereDistributedConfig
 	config.Networks = []netv1alpha1.VSphereDistributedNetworkRef{{Name: target}}
 	config.DefaultNetwork = target
 	if err := k8sClient.Update(testCtx, wnc); err != nil {

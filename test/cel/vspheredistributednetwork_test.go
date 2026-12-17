@@ -120,7 +120,7 @@ func TestVSphereDistributedNetwork_IPAssignmentModeChange_Rejected(t *testing.T)
 	}
 }
 
-// --- dhcp/none mode: gateway/subnetMask/addressRanges/ipPools must be empty ---
+// --- dhcp/none mode: IPv4 gateway and subnetMask must be empty ---
 
 func TestVSphereDistributedNetwork_DHCPWithGateway_Rejected(t *testing.T) {
 	obj := unstrVDS("vds-dhcp-gateway", map[string]interface{}{
@@ -174,6 +174,93 @@ func TestVSphereDistributedNetwork_NoneMode_Admitted(t *testing.T) {
 		t.Fatalf("expected admission, got: %v", err)
 	}
 	defer func() { _ = k8sClient.Delete(testCtx, obj) }()
+}
+
+func TestVSphereDistributedNetwork_StaticFieldsByAssignmentMode(t *testing.T) {
+	static := netv1alpha1.IPAssignmentModeStaticPool
+	dhcp := netv1alpha1.IPAssignmentModeDHCP
+	none := netv1alpha1.IPAssignmentModeNone
+	for _, tc := range []struct {
+		name      string
+		ipv4Mode  netv1alpha1.IPAssignmentModeType
+		ipv6Mode  netv1alpha1.IPAssignmentModeType
+		addresses []string
+		poolRef   bool
+		wantError string
+	}{
+		{name: "ipv6-only-static", ipv4Mode: none, ipv6Mode: static, addresses: []string{"2001:db8::10"}, poolRef: true},
+		{name: "ipv6-only-dhcp", ipv4Mode: none, ipv6Mode: dhcp},
+		{name: "ipv6-only-dhcp-with-ranges", ipv4Mode: none, ipv6Mode: dhcp, addresses: []string{"2001:db8::10"}, wantError: "addressRanges must be empty"},
+		{name: "ipv6-only-dhcp-with-pool-refs", ipv4Mode: none, ipv6Mode: dhcp, poolRef: true, wantError: "ipPools must be empty"},
+		{name: "dual-stack-static", ipv4Mode: static, ipv6Mode: static, addresses: []string{"10.0.0.10", "2001:db8::10"}, poolRef: true},
+		{name: "ipv4-only-static", ipv4Mode: static, addresses: []string{"10.0.0.10"}, poolRef: true},
+		{name: "legacy-unset-mode", addresses: []string{"10.0.0.10"}, poolRef: true},
+		{name: "dual-stack-dhcp", ipv4Mode: dhcp, ipv6Mode: dhcp},
+		{name: "dual-stack-dhcp-with-ranges", ipv4Mode: dhcp, ipv6Mode: dhcp, addresses: []string{"2001:db8::10"}, wantError: "addressRanges must be empty"},
+		{name: "dual-stack-dhcp-with-pool-refs", ipv4Mode: dhcp, ipv6Mode: dhcp, poolRef: true, wantError: "ipPools must be empty"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			obj := validVDS(tc.name)
+			obj.Spec.IPAssignmentMode = tc.ipv4Mode
+			obj.Spec.IPv6AssignmentMode = tc.ipv6Mode
+			if tc.ipv4Mode == dhcp || tc.ipv4Mode == none {
+				obj.Spec.Gateway = ""
+				obj.Spec.SubnetMask = ""
+			}
+			if tc.ipv6Mode == static {
+				prefix := int32(64)
+				obj.Spec.IPv6Gateway = "2001:db8::1"
+				obj.Spec.IPv6Prefix = &prefix
+			}
+			for _, address := range tc.addresses {
+				obj.Spec.AddressRanges = append(obj.Spec.AddressRanges,
+					netv1alpha1.VSphereDistributedNetworkIPRange{Address: address, Count: 4})
+			}
+			if tc.poolRef {
+				obj.Spec.IPPools = []netv1alpha1.IPPoolReference{{Name: "pool-1"}}
+			}
+
+			err := k8sClient.Create(testCtx, obj, client.DryRunAll)
+			if tc.wantError == "" {
+				if err != nil {
+					t.Fatalf("expected admission, got: %v", err)
+				}
+			} else if !isRejected(err) || !strings.Contains(err.Error(), tc.wantError) {
+				t.Fatalf("expected rejection with %q, got: %v", tc.wantError, err)
+			}
+		})
+	}
+}
+
+func TestVSphereDistributedNetwork_IPv6OnlyStaticUpdate(t *testing.T) {
+	prefix := int32(64)
+	obj := &netv1alpha1.VSphereDistributedNetwork{
+		ObjectMeta: metav1.ObjectMeta{Name: "vds-ipv6-only-static-update"},
+		Spec: netv1alpha1.VSphereDistributedNetworkSpec{
+			PortGroupID:        "dvportgroup-1",
+			IPAssignmentMode:   netv1alpha1.IPAssignmentModeNone,
+			IPv6AssignmentMode: netv1alpha1.IPAssignmentModeStaticPool,
+			IPv6Gateway:        "2001:db8::1",
+			IPv6Prefix:         &prefix,
+			AddressRanges: []netv1alpha1.VSphereDistributedNetworkIPRange{
+				{Address: "2001:db8::10", Count: 4},
+			},
+		},
+	}
+	if err := k8sClient.Create(testCtx, obj); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	defer func() { _ = k8sClient.Delete(testCtx, obj) }()
+
+	obj.Spec.IPPools = []netv1alpha1.IPPoolReference{{Name: "pool-1"}}
+	if err := k8sClient.Update(testCtx, obj); err != nil {
+		t.Fatalf("expected admission when adding an IPv6 pool reference, got: %v", err)
+	}
+
+	obj.Spec.IPAssignmentMode = netv1alpha1.IPAssignmentModeDHCP
+	if err := k8sClient.Update(testCtx, obj); !isRejected(err) || !strings.Contains(err.Error(), "ipAssignmentMode is immutable") {
+		t.Fatalf("expected rejection for changing the IPv4 mode on an IPv6-only VDN, got: %v", err)
+	}
 }
 
 // --- staticpool/unset mode: gateway/subnetMask are required ---

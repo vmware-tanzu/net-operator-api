@@ -176,7 +176,6 @@ type SharedSubnet struct {
 //
 // +kubebuilder:validation:XValidation:rule="!has(oldSelf.nsxProject) || self.nsxProject == oldSelf.nsxProject",message="nsxProject is immutable once set"
 // +kubebuilder:validation:XValidation:rule="!has(oldSelf.vpcConnectivityProfile) || self.vpcConnectivityProfile == oldSelf.vpcConnectivityProfile",message="vpcConnectivityProfile is immutable once set"
-// +kubebuilder:validation:XValidation:rule="!has(oldSelf.privateCIDRs) || oldSelf.privateCIDRs.all(cidr, self.privateCIDRs.exists(c, c == cidr))",message="privateCIDRs is append-only; existing entries cannot be removed"
 type AutoCreateVPCConfig struct {
 	// nsxProject is the NSX policy path of the Project the namespace is
 	// associated with. This field is immutable once set.
@@ -209,7 +208,9 @@ type AutoCreateVPCConfig struct {
 	//   - Kubernetes service CIDRs
 	//   - Other services running in the datacenter
 	//
-	// This field is append-only; existing entries may not be removed.
+	// In a NamespaceNetworkConfiguration, this field is append-only to protect
+	// existing VPC allocations. WorkloadNetworkConfiguration defaults may be
+	// replaced for future namespaces without changing existing namespace pools.
 	//
 	// +optional
 	// +kubebuilder:validation:MaxItems=16
@@ -487,6 +488,9 @@ type NamespaceNetworkConfig struct {
 // to the selected type may be populated; setting other config sections is invalid
 // and will be rejected by the API server.
 //
+// Private CIDR entries are append-only here because they describe namespace VPC
+// allocations. This restriction does not apply to the cluster's default template.
+//
 // +kubebuilder:validation:XValidation:rule="self.type == 'vsphere-distributed' || self.type == 'vpc' || self.type == 'nsx-tier1'",message="type must be one of: vsphere-distributed, vpc, nsx-tier1"
 // +kubebuilder:validation:XValidation:rule="self.type == 'vsphere-distributed' ? (has(self.vsphereDistributedConfig) && has(self.vsphereDistributedConfig.networks) && self.vsphereDistributedConfig.networks.size() > 0) : true",message="vsphereDistributedConfig.networks must contain at least one entry when type is vsphere-distributed"
 // +kubebuilder:validation:XValidation:rule="self.type == 'vpc' ? (has(self.vpcConfig) && ((has(self.vpcConfig.vpc) && self.vpcConfig.vpc != '') || has(self.vpcConfig.autoCreateConfig))) : true",message="vpcConfig must have either vpc (pre-created VPC mode) or autoCreateConfig (auto-create VPC mode) set when type is vpc"
@@ -495,6 +499,7 @@ type NamespaceNetworkConfig struct {
 // +kubebuilder:validation:XValidation:rule="self.type == 'vpc' || !has(self.vpcConfig)",message="vpcConfig must not be populated when type is not vpc"
 // +kubebuilder:validation:XValidation:rule="self.type == 'nsx-tier1' || !has(self.nsxTier1Config)",message="nsxTier1Config must not be populated when type is not nsx-tier1"
 // +kubebuilder:validation:XValidation:rule="has(self.nsxTier1Config) == has(oldSelf.nsxTier1Config)",message="the presence of nsxTier1Config is immutable once the resource is created (cannot transition between inherit and override modes post-creation)"
+// +kubebuilder:validation:XValidation:rule="!has(oldSelf.vpcConfig) || !has(oldSelf.vpcConfig.autoCreateConfig) || !has(oldSelf.vpcConfig.autoCreateConfig.privateCIDRs) || oldSelf.vpcConfig.autoCreateConfig.privateCIDRs.size() == 0 || (has(self.vpcConfig) && has(self.vpcConfig.autoCreateConfig) && has(self.vpcConfig.autoCreateConfig.privateCIDRs) && oldSelf.vpcConfig.autoCreateConfig.privateCIDRs.all(cidr, self.vpcConfig.autoCreateConfig.privateCIDRs.exists(c, c == cidr)))",message="privateCIDRs is append-only; existing entries cannot be removed"
 type NamespaceNetworkSpec struct {
 	// type selects the network provider for this configuration and determines
 	// which provider-specific config section must be populated.
